@@ -1,94 +1,87 @@
-# ChargeClock（充電時計）— エージェント向けメモ
+# ChargeClock（充電時計）— フォーク・開発向けメモ
 
-Android 向けの充電中フルスクリーン時計アプリです。Kotlin / Jetpack Compose。広告・課金なし。リポジトリは GitHub `suhamaHZK/ChargeClock`（package / applicationId: `com.kmmm_engineering.chargeclock`）。ソースは MIT。DSEG フォントは SIL OFL、HoloColorPicker は Apache 2.0 です。
+充電中向けの全画面デジタル時計アプリです。Kotlin / Jetpack Compose。広告・課金はありません。
 
-**対応:** minSdk 29（Android 10）、compileSdk / targetSdk 36。言語は英語・日本語（システム言語フォロー可）。充電開始での自動起動は意図的に未実装です。
+- **applicationId / namespace:** `com.kmmm_engineering.chargeclock`
+- **対応:** minSdk 29（Android 10）、compileSdk / targetSdk 36
+- **言語:** 英語・日本語（システム言語に合わせる設定もあり）
+- **ライセンス:** ソースは MIT（[`LICENSE`](LICENSE)）。DSEG フォントは SIL Open Font License（`fonts/dseg/` と `fonts/dseg/DSEG-LICENSE.txt`）。HoloColorPicker は Apache License 2.0
+
+ストアや独自の applicationId で公開する場合は、**パッケージ名（`namespace` / `applicationId`）を変更し、自分の署名鍵を使ってください。** 元の ID やアップロード鍵のまま公開しないでください。充電開始での自動起動は意図的に未実装です。
 
 ## 主な機能
 
 - 没入型の黒背景時計（日付＋曜日、時刻、バッテリー%、充電中は稲妻、10 ブロック残量バー）
+- 待機輝度、タップで約 5 秒明るくする、有機 EL 向けの表示位置シフト
+- ダブルタップのあとスライダーをスライドして設定を開く
 - ホームウィジェット（Compact 2x1 / Full 4x2）。時計テーマに追従する
-- 時計テーマ: Default（システムフォント）、Classic Digital（数字・`:` は DSEG 7 セグ、その他は 14 セグ）、14SEG Digital（DSEG 14 セグ）。デジタルテーマ時の曜日表示は英語固定
-- Discord Webhook: 放電中は閾値以下、充電中は閾値以上へ**またいだときだけ**通知（テスト送信あり）。Webhook URL は絶対に共有・コミットしない
-- 省電力表示: 「放電中待機時は真っ黒にする」（OLED 向け、遅延はすぐ / 1・2・3・5・10 分、初期値 1 分）と「待機時は秒を隠す」。真っ黒中は描画と位置ずらしを止め、1 回タップで起こす（そのタップでは設定に入らない）。充電開始で時計表示に戻る。ウィジェットには適用しない。Discord の閾値判定はそのまま動く
+- 時計テーマ: Default（システムフォント）、Classic Digital（数字と `:` は DSEG 7 セグ、その他は 14 セグ）、14SEG Digital（DSEG 14 セグ）。デジタルテーマでは曜日表示は英語固定
+- 省電力表示: 放電中の待機時に真っ黒にする（遅延はすぐ / 1・2・3・5・10 分）、待機時に秒を隠す。真っ黒のあいだは 1 回タップで起こす（そのタップでは設定に入らない）。ウィジェットには適用しない
+- Discord: 設定した閾値をまたいだときだけ通知（放電中は以下、充電中は以上）。テスト送信あり
 
-その他の設定（輝度、文字色、強制横画面、表示サイズ、12/24・秒、日付形式、抜去で終了、自動スリープなど）は `design/REQUIREMENTS.md` も参照。同メモは初期要件で、ウィジェット・テーマ・省電力表示は後から足しているため最新とは限らない。
+設計メモとスケッチは `design/`（`REQUIREMENTS.md` は初期要件で、ウィジェット・テーマ・省電力表示は後から足しています）。
 
-## ディレクトリ構成
+## 構成
 
 - `app/src/main/java/com/kmmm_engineering/chargeclock/`
   - `ChargeClockApp.kt` — Application。DataStore とウィジェット更新の再アーム
-  - `MainActivity.kt` — 時計／設定のホスト。バッテリー監視、待機表示、Discord 判定
+  - `MainActivity.kt` — 時計／設定のホスト
   - `battery/BatteryMonitor.kt` — 充電・残量
   - `data/UserSettings.kt`, `data/SettingsRepository.kt` — 設定モデルと DataStore
-  - `discord/` — `ThresholdAlertEvaluator.kt`（Activity / ウィジェット共通）、`ThresholdFireTracker.kt`（またぎ判定とシード）、`ProcessThresholdSession.kt`（プロセス初回ゲート）、`DiscordNotifier.kt`
-  - `ui/ClockScreen.kt`, `SettingsScreen.kt`, `UnlockSlider.kt`, `IdleDisplayPolicy.kt`（待機・真っ黒の純関数ルール）
-  - `ui/theme/Theme.kt`, `ClockFonts.kt`
+  - `discord/` — 閾値またぎ判定と通知（`ThresholdAlertEvaluator.kt`, `ThresholdFireTracker.kt`, `ProcessThresholdSession.kt`, `DiscordNotifier.kt`）
+  - `ui/` — `ClockScreen.kt`, `SettingsScreen.kt`, `UnlockSlider.kt`, `IdleDisplayPolicy.kt`
+  - `ui/theme/` — `Theme.kt`, `ClockFonts.kt`
   - `util/Formatters.kt`, `util/DiscordIconSaver.kt`
-  - `widget/` — Compact / Full の Provider、`ClockWidgetUpdater.kt`、`WidgetAlarmScheduler.kt`、`WidgetTimeTickRegistrar.kt`、`WidgetUpdateReceiver.kt`、`WidgetTextBitmap.kt`
-- `app/src/main/res/` — 文字列（`values` / `values-ja`）、DSEG フォント、ウィジェット layout / xml、`raw/discord_icon_256.png`
-- `app/src/test/` — JVM ユニットテスト（計器テスト用 `androidTest` は無し）
-  - `discord/ProcessThresholdSessionTest.kt`, `discord/ThresholdFireTrackerTest.kt`
-  - `ui/IdleDisplayPolicyTest.kt`, `widget/WidgetAlarmSchedulerTest.kt`
-- `design/REQUIREMENTS.md` とスケッチ、`fonts/dseg/`（元フォントとライセンス）
-- `keystore.properties.example` — 署名プロパティの見本（実ファイルは git 管理外）
+  - `widget/` — Compact / Full の Provider と更新・スケジューラ
+- `app/src/main/res/` — 文字列（`values` / `values-ja`）、DSEG フォント、ウィジェット layout、アイコン
+- `app/src/test/` — JVM ユニットテスト（`androidTest` は無し）
+- `app/build.gradle.kts` — SDK、バージョン、署名、`-PappRev`
+- `keystore.properties.example` — 署名設定の見本（実ファイルは git 管理外）
 
-## ビルド
+## 必要な環境
 
-**JDK 17 必須**（`compileOptions` / `jvmTarget` とも 17）。この box では次を使う。
+- **JDK 17**（`sourceCompatibility` / `targetCompatibility` / `jvmTarget` とも 17）
+- **Android SDK 36**（Android Gradle Plugin 8.7.3、Kotlin 2.0.21、Gradle 8.9（wrapper）、Compose BOM 2024.10.01）
+- SDK の場所は `local.properties` の `sdk.dir`、または環境変数 `ANDROID_HOME`（`local.properties` は gitignore 済み。Android Studio が通常生成する）
 
-```bash
-export JAVA_HOME=/home/box/jdks/jdk-17.0.20.1+1
-export PATH="$JAVA_HOME/bin:$PATH"
-export ANDROID_HOME="${ANDROID_HOME:-/home/box/Android/Sdk}"
-```
+## ビルドとテスト
 
-AGP 8.7.3 / Kotlin 2.0.21 / Gradle 8.9（wrapper）/ Compose BOM 2024.10.01。Release の ABI は `arm64-v8a` と `armeabi-v7a` のみ。minify + R8 あり。
+Release の ABI は `arm64-v8a` と `armeabi-v7a` のみです。Release は minify + R8 です。
 
 ```bash
-# サイドロード用 APK。-PappRev はゼロ埋め 3 桁（例: 001）。設定画面は「1.0.7 rev001」のように出る
+# デバッグ APK
+./gradlew :app:assembleDebug
+
+# リリース APK（任意で -PappRev。設定画面に「1.0.7 rev001」のように出る。AAB では付けない）
 ./gradlew :app:assembleRelease -PappRev=001
 
-# Play 提出用 AAB。-PappRev は付けない（APP_REV は空、設定画面は versionName のみ）
+# Play 提出用 AAB（-PappRev は付けない。設定画面は versionName のみ）
 ./gradlew :app:bundleRelease
 
 # JVM ユニットテスト（実機不要）
 ./gradlew :app:testDebugUnitTest
 ```
 
-`keystore.properties` があるときは release はアップロード鍵で署名される。無いときは debug 鍵（従来の `*-release-debugsigned-*.apk` と同じ）。サイドロード用の debug 署名 APK を作るときは、実ファイルを退避して「無い状態」で `assembleRelease` する。Gradle の出力は `app/build/outputs/`。配布用のリネーム先は後述。
+成果物は `app/build/outputs/apk/` または `app/build/outputs/bundle/` に出ます。`*.apk` / `*.aab` は gitignore 済みです。
 
-ビルドが失敗したら、回避策を試す前に失敗内容を報告する。
-
-## バージョン
-
-`app/build.gradle.kts` の `defaultConfig` で管理する。現行は **versionCode 107 / versionName 1.0.7**。
-
-- 更新のたびに `versionCode` は **必ず +1**。セマンティックバージョンへの換算や、飛ばしての増加はしない
-- `versionName` は独立（見た目の版として付ける。versionCode から機械的に作らない）
+バージョンは `app/build.gradle.kts` の `defaultConfig`（`versionCode` と `versionName`）で管理します。Google Play に上げる場合、`versionCode` は前回提出より大きい整数である必要があります。
 
 ## 署名
 
-- リポジトリ直下の `keystore.properties`（`.gitignore` 済み）。キーは `storeFile` / `storePassword` / `keyAlias` / `keyPassword`。見本は `keystore.properties.example`
-- 実際に使っているアップロード鍵のエイリアスは `upload`（example のプレースホルダとは限らない）
-- キーストア（`*.jks` / `*.keystore` および `.bak`）とパスワードは **絶対にコミットしない**
-- `keystore.properties` の中身は読まない・表示しない。鍵の検証（keystore の中身確認）はユーザーから明示されない限り行わない
+`app/build.gradle.kts` は、リポジトリ直下の `keystore.properties` を読んで release 署名を設定します。キーは `storeFile` / `storePassword` / `keyAlias` / `keyPassword` です。見本をコピーして、**自分で作ったキーストア**を指すように書いてください。
 
-## 成果物の置き場所と名前
+```bash
+cp keystore.properties.example keystore.properties
+```
 
-成果物は git に入れない（`*.apk` / `*.aab` は ignore）。コピー先は Nextcloud の `ChargeClock-dev/`。引継ぎは Nextcloud の `handoff/HANDOFF-充電時計.md`。
+`keystore.properties` が無いときは、release ビルドも debug 鍵で署名されます（ローカル確認用）。ストア提出には自分のアップロード鍵が必要です。`keystore.properties`、`*.jks`、`*.keystore` はすでに gitignore されています。コミットしないでください。
 
-| 種類 | ファイル名 |
-|------|------------|
-| サイドロード APK（debug 署名） | `ChargeClock-<versionName>-release-debugsigned-revNNN.apk` |
-| Play 提出 AAB（アップロード署名） | `ChargeClock-<versionName>-uploadsigned.aab` |
+## Discord 通知
 
-例: `ChargeClock-1.0.7-release-debugsigned-rev001.apk`、`ChargeClock-1.0.7-uploadsigned.aab`。
+Webhook URL や閾値はアプリ内の設定に保存します（DataStore。開発者サーバへは送りません）。設定画面の「Discord Webhook URL」に、自分で発行した Webhook を入力し、放電中／充電中の閾値を選びます。空のままだと通知しません。テスト送信ボタンで到達確認できます。プロセス起動直後の最初のサンプルでは閾値をまたいでも通知せず、同一プロセス内の以降のまたぎだけ送ります。
 
-## 作業ルール
+## 開発時の約束
 
-- **コミット・プッシュ、および破壊的操作は、ユーザーの明示指示があるときだけ**行う
-- Discord の Webhook URL やトークン、パスワード、キーストアの中身はチャット・コミット・ログに出さない
-- 卓常カレンダーと次の仕様を共有している（変更するときは両方を意識する）
-  - Discord 用アイコンの保存先ディレクトリ: `DCIM/KMMM-Engineering`（充電時計は `DiscordIconSaver`、ファイル名 `chargeclock-discord-icon.png`）
-  - プロセス起動直後（コールドスタート）の閾値判定はシードのみ。プロセスが死んでいるあいだにまたいでも通知しない。同一プロセス内の次回以降は本当のまたぎを通知する
+- 既存の Kotlin / Compose の書き方に合わせる
+- 変更後は `./gradlew :app:testDebugUnitTest` を通す
+- キーストア、パスワード、Webhook URL などの秘密情報はリポジトリに入れない
